@@ -1,0 +1,4 @@
+-r requirements.txt
+pillow==13.0.0
+ruff==0.16.9
+flake8==7.4.1
