@@ -1,8 +1,16 @@
+import sys
 from pathlib import Path
 from typing import NamedTuple
 #you only go here for two reasons - you're either a weakling that can't beat the intended difficulty or a man that wants more fun.
-BASE_DIR = Path(__file__).resolve().parent.parent
-ASSETS_DIR = BASE_DIR / "assets"
+if getattr(sys, "frozen", False):
+    # Packaged .exe: bundled assets live in the unpack folder,
+    # saves and screenshots go next to the .exe.
+    BUNDLE_DIR = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
+    BASE_DIR = Path(sys.executable).resolve().parent
+else:
+    BASE_DIR = Path(__file__).resolve().parent.parent
+    BUNDLE_DIR = BASE_DIR
+ASSETS_DIR = BUNDLE_DIR / "assets"
 IMAGES_DIR = ASSETS_DIR / "images"
 SOUNDS_DIR = ASSETS_DIR / "sounds"
 FONTS_DIR = ASSETS_DIR / "fonts"
