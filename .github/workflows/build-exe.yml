@@ -2,7 +2,12 @@ name: Build Windows exe
 
 on:
   push:
+    branches: ["**"]
+    tags: ["v*"]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -20,7 +25,37 @@ jobs:
         run: python -c "from PIL import Image; Image.open('assets/images/icon.png').save('icon.ico', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])"
       - name: Build exe
         run: pyinstaller --noconfirm --onefile --windowed --name ProtectTheCore --icon icon.ico --add-data "assets;assets" src/main.py
+
+      # Smoke test: a console build of the same game, run headless for 15 s.
+      # If it crashes on startup (missing asset, import error), the job fails.
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm --onefile --console --name SmokeTest --distpath smoke --workpath smoke-build --add-data "assets;assets" src/main.py
+          $env:SDL_VIDEODRIVER = "dummy"
+          $env:SDL_AUDIODRIVER = "dummy"
+          $p = Start-Process -FilePath smoke\SmokeTest.exe -PassThru -NoNewWindow
+          Start-Sleep -Seconds 15
+          if ($p.HasExited) { Write-Error "Game exited early with code $($p.ExitCode)"; exit 1 }
+          Stop-Process -Id $p.Id -Force
+          Write-Host "Game ran for 15 seconds without crashing."
+
       - uses: actions/upload-artifact@v4
         with:
           name: ProtectTheCore-windows
           path: dist/ProtectTheCore.exe
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = @"
+          Download **ProtectTheCore.exe** below and double-click it. Nothing else to install.
+
+          - Windows 10/11, 64-bit.
+          - If Windows shows "Windows protected your PC", click **More info** → **Run anyway** (the exe is not code-signed).
+          - Your high score is saved in a ``data`` folder next to the exe.
+          "@
+          gh release create "${{ github.ref_name }}" dist/ProtectTheCore.exe --title "Protect the Core ${{ github.ref_name }}" --notes $notes
